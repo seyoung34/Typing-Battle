@@ -142,13 +142,13 @@ export function useSocketGame() {
     setMessage('준비 완료. 상대를 기다립니다.')
   }
 
-  // 서버에 준비 취소를 알린다. 카운트다운이 시작되기 전 대기 상태에서만 유효하다.
+  // 카운트다운이 시작되기 전 대기 상태에서 준비를 취소한다.
   function cancelReady() {
     socketRef.current?.emit('game:unready')
     setMessage('준비를 취소했습니다.')
   }
 
-  // 입력한 문장을 서버에 제출한다. 실제 정답 여부와 선점 판정은 서버가 결정한다.
+  // 입력한 문장을 서버에 제출한다. 정답 여부와 데미지는 서버가 판정한다.
   function submitText(text: string) {
     socketRef.current?.emit('game:submitText', { text })
   }
