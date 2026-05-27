@@ -51,6 +51,54 @@ input:focus-visible {
   outline-offset: 3px;
 }
 
+.typing-title {
+  display: inline-block;
+  position: relative;
+  width: 5.7em;
+  max-width: 100%;
+  padding-right: 0.1em;
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.typing-title::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  right: auto;
+  width: 100%;
+  background: white;
+  border-left: 0.08em solid var(--danger);
+  animation:
+    typing-mask 3.2s steps(6, end) infinite,
+    typing-caret 760ms step-end infinite;
+}
+
+@keyframes typing-mask {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  48%,
+  76% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes typing-caret {
+  0%,
+  100% {
+    border-left-color: transparent;
+  }
+  50% {
+    border-left-color: var(--danger);
+  }
+}
+
 @keyframes hp-hit {
   0%,
   100% {

@@ -42,17 +42,12 @@ export function Lobby({
   return (
     <main className="grid min-h-[100svh] place-items-center bg-[var(--paper)] p-4 text-[var(--ink)]">
       <section className="grid w-full max-w-6xl gap-5 md:grid-cols-[1fr_1.08fr]">
-        <div className={panelClass}>
-          <p className="mb-8 text-sm font-black text-[var(--danger)]">{isConnected ? '서버 연결됨' : '서버 연결 중'}</p>
-          <h1 className="mb-5 text-[clamp(2.8rem,7vw,5.8rem)] font-black leading-[0.9] tracking-normal">타이핑 듀얼</h1>
-          <p className="max-w-xl text-lg font-bold leading-8 text-[var(--muted)]">
-            같은 문장 보드를 놓고 먼저 입력한 사람이 상대 HP를 깎는 1대1 타이핑 대전입니다.
-          </p>
-          <div className="mt-8 grid grid-cols-3 gap-2 text-center text-sm font-black text-[var(--muted)]">
-            <span className="rounded bg-[var(--panel)] px-2 py-2">공용 보드</span>
-            <span className="rounded bg-[var(--panel)] px-2 py-2">선착순 판정</span>
-            <span className="rounded bg-[var(--panel)] px-2 py-2">HP 100</span>
+        <div className={`${panelClass} relative grid min-h-[clamp(260px,42svh,430px)] place-items-center overflow-hidden text-center`}>
+          <p className="absolute left-5 top-5 text-sm font-black text-[var(--danger)]">{isConnected ? '서버 연결됨' : '서버 연결 중'}</p>
+          <div className="flex w-full min-w-0 items-center justify-center px-2 text-[clamp(2.8rem,7vw,5.8rem)] font-black leading-[0.95] tracking-normal" aria-label="타이핑 배틀">
+            <div className="typing-title" aria-hidden="true">타이핑 배틀</div>
           </div>
+
         </div>
 
         <div className="grid gap-4">
@@ -87,7 +82,7 @@ export function Lobby({
               </label>
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <button className={`${buttonClass} bg-[var(--ink)] text-[var(--ink)] hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom({ maxHp: roomMaxHp, nickname, title: roomTitle })} type="button">
+              <button className={`${buttonClass} bg-[var(--ink)]  hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom({ maxHp: roomMaxHp, nickname, title: roomTitle })} type="button">
                 방 만들기
               </button>
               <button className={buttonClass} disabled={!roomCode || !isConnected} onClick={() => joinRoom(nickname, roomCode)} type="button">

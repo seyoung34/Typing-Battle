@@ -27,7 +27,7 @@ function clampMaxHp(value) {
 
 function normalizeRoomTitle(title, fallbackId) {
   const normalizedTitle = String(title ?? '').trim().slice(0, 24)
-  return normalizedTitle || `타이핑 방 ${fallbackId}`
+  return normalizedTitle || `배틀 방 ${fallbackId}`
 }
 
 function createRoomId() {
@@ -464,5 +464,5 @@ io.on('connection', (socket) => {
 })
 
 server.listen(PORT, () => {
-  console.log(`Typing Duel server listening on http://localhost:${PORT}`)
+  console.log(`Typing Battle server listening on http://localhost:${PORT}`)
 })
