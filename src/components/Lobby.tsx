@@ -13,9 +13,11 @@ type LobbyProps = {
   setRoomCode: (roomCode: string) => void
 }
 
-const boxClass = 'border-[3px] border-black bg-[#eeeeee] p-4'
-const inputClass = 'h-12 w-full border-[3px] border-black bg-white px-3 text-base font-bold outline-none focus:bg-[#f8f8f8]'
-const buttonClass = 'h-12 border-[3px] border-black bg-white px-4 text-base font-bold hover:bg-[#dddddd] disabled:cursor-not-allowed disabled:border-[#999999] disabled:text-[#999999]'
+const panelClass = 'rounded-lg border-2 border-[var(--ink)] bg-white/95 p-5 shadow-[6px_8px_0_rgba(15,15,15,0.16)]'
+const inputClass =
+  'h-12 w-full min-w-0 rounded-md border-2 border-[var(--line)] bg-[var(--panel)] px-4 text-base font-bold outline-none transition focus:border-[var(--ink)] focus:bg-white'
+const buttonClass =
+  'h-12 rounded-md border-2 border-[var(--ink)] bg-white px-4 text-base font-bold text-[var(--ink)] shadow-[3px_4px_0_rgba(15,15,15,0.14)] transition hover:-translate-y-0.5 hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:border-[var(--line)] disabled:text-[var(--muted)] disabled:shadow-none'
 
 export function Lobby({
   createRoom,
@@ -30,82 +32,70 @@ export function Lobby({
   setRoomCode,
 }: LobbyProps) {
   return (
-    <main className="grid min-h-[100svh] place-items-center bg-white p-4 text-black">
-      <section className="grid w-full max-w-5xl gap-5 border-[3px] border-black bg-white p-5 md:grid-cols-[1fr_1.1fr]">
-        <div className={boxClass}>
-          <p className="mb-8 text-lg font-bold">{isConnected ? '서버 연결됨' : '서버 연결 중'}</p>
-          <h1 className="mb-5 text-4xl font-bold md:text-5xl">타이핑 듀얼</h1>
-          <p className="text-lg leading-8">
-            방을 만들거나 열린 방에 들어가서 같은 문장 보드로 1대1 대전을 진행합니다.
+    <main className="grid min-h-[100svh] place-items-center bg-[var(--paper)] p-4 text-[var(--ink)]">
+      <section className="grid w-full max-w-6xl gap-5 md:grid-cols-[1fr_1.08fr]">
+        <div className={panelClass}>
+          <p className="mb-8 text-sm font-black text-[var(--danger)]">{isConnected ? '서버 연결됨' : '서버 연결 중'}</p>
+          <h1 className="mb-5 text-[clamp(2.8rem,7vw,5.8rem)] font-black leading-[0.9] tracking-normal">타이핑 듀얼</h1>
+          <p className="max-w-xl text-lg font-bold leading-8 text-[var(--muted)]">
+            같은 문장 보드를 놓고 먼저 입력한 사람이 상대 HP를 깎는 1대1 타이핑 대전입니다.
           </p>
+          <div className="mt-8 grid grid-cols-3 gap-2 text-center text-sm font-black text-[var(--muted)]">
+            <span className="rounded bg-[var(--panel)] px-2 py-2">공용 보드</span>
+            <span className="rounded bg-[var(--panel)] px-2 py-2">선착순 판정</span>
+            <span className="rounded bg-[var(--panel)] px-2 py-2">HP 100</span>
+          </div>
         </div>
 
         <div className="grid gap-4">
           <label className="grid gap-2">
-            <span className="text-lg font-bold">닉네임</span>
-            <input
-              className={inputClass}
-              maxLength={16}
-              onChange={(event) => setNickname(event.target.value)}
-              value={nickname}
-            />
+            <span className="text-lg font-black">닉네임</span>
+            <input className={inputClass} maxLength={16} onChange={(event) => setNickname(event.target.value)} value={nickname} />
           </label>
 
-          <div className={boxClass}>
+          <div className={panelClass}>
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <button className={buttonClass} disabled={!isConnected} onClick={() => createRoom(nickname)} type="button">
+              <button className={`${buttonClass} bg-[var(--ink)]  hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom(nickname)} type="button">
                 방 만들기
               </button>
-              <button
-                className={buttonClass}
-                disabled={!roomCode || !isConnected}
-                onClick={() => joinRoom(nickname, roomCode)}
-                type="button"
-              >
+              <button className={buttonClass} disabled={!roomCode || !isConnected} onClick={() => joinRoom(nickname, roomCode)} type="button">
                 코드로 입장
               </button>
             </div>
-            <label className="mt-4 grid gap-2">
-              <span className="font-bold">방 코드</span>
-              <input
-                className={inputClass}
-                onChange={(event) => setRoomCode(event.target.value.toUpperCase())}
-                placeholder="ABC123"
-                value={roomCode}
-              />
+            <label className="grid gap-2 mt-4">
+              <span className="font-black">방 코드</span>
+              <input className={inputClass} onChange={(event) => setRoomCode(event.target.value.toUpperCase())} placeholder="ABC123" value={roomCode} />
             </label>
           </div>
 
-          <div className={boxClass}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <strong className="text-xl">열린 방</strong>
-              <button className="border-2 border-black bg-white px-3 py-1 font-bold hover:bg-[#dddddd]" onClick={refreshRooms} type="button">
+          <div className={panelClass}>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <strong className="text-xl font-black">열린 방</strong>
+              <button className="rounded-md border-2 border-[var(--ink)] bg-white px-3 py-1 font-bold transition hover:bg-[var(--panel)]" onClick={refreshRooms} type="button">
                 새로고침
               </button>
             </div>
             {rooms.length === 0 ? (
-              <p className="border-2 border-dashed border-black bg-white p-5 text-center font-bold text-[#666666]">
-                입장 가능한 방이 없습니다.
-              </p>
+              <p className="rounded-md bg-[var(--panel)] p-5 text-center font-black text-[var(--muted)]">입장 가능한 방이 없습니다.</p>
             ) : (
-              <div className="grid max-h-60 gap-2 overflow-y-auto">
+              <div className="grid gap-2 pr-1 overflow-y-auto max-h-60">
                 {rooms.map((room) => (
                   <button
-                    className="grid grid-cols-[80px_minmax(0,1fr)_40px] items-center gap-3 border-2 border-black bg-white p-3 text-left hover:bg-[#dddddd]"
+                    className="grid grid-cols-[80px_minmax(0,1fr)_40px] items-center gap-3 rounded-md border border-[var(--line)] bg-white p-3 text-left shadow-[0_2px_8px_rgba(15,15,15,0.08)] transition hover:border-[var(--ink)]"
                     key={room.id}
                     onClick={() => joinRoom(nickname, room.id)}
                     type="button"
                   >
-                    <span className="font-bold">{room.id}</span>
+                    <span className="font-black">{room.id}</span>
                     <strong className="truncate">{room.players[0]?.nickname ?? '대기 중'}</strong>
-                    <small className="font-bold">{room.playerCount}/2</small>
+                    <small className="font-black text-[var(--muted)]">{room.playerCount}/2</small>
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {message && <p className="border-[3px] border-black bg-white p-3 font-bold">{message}</p>}
+          {message && <p className="rounded-lg border-2 border-[var(--ink)] bg-white p-3 font-black text-[var(--danger)] shadow-[3px_4px_0_rgba(15,15,15,0.14)]">{message}</p>}
         </div>
       </section>
     </main>

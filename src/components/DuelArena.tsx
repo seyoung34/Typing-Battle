@@ -27,8 +27,9 @@ type DuelArenaProps = {
   wrongPulse: number
 }
 
-const panelClass = 'min-w-0 border-[3px] border-black bg-[#eeeeee] p-4'
-const buttonClass = 'border-[3px] border-black bg-white px-4 py-2 font-bold hover:bg-[#dddddd] disabled:cursor-not-allowed disabled:border-[#999999] disabled:text-[#999999]'
+const panelClass = 'min-w-0 rounded-lg border-2 border-[var(--ink)] bg-white/95 p-4 shadow-[6px_8px_0_rgba(15,15,15,0.16)]'
+const buttonClass =
+  'rounded-md border-2 border-[var(--ink)] bg-white px-4 py-2 font-bold text-[var(--ink)] shadow-[3px_4px_0_rgba(15,15,15,0.14)] transition hover:-translate-y-0.5 hover:bg-[var(--panel)] active:translate-y-0 disabled:cursor-not-allowed disabled:border-[var(--line)] disabled:text-[var(--muted)] disabled:shadow-none'
 
 function joinClass(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
@@ -75,6 +76,7 @@ export function DuelArena({
   const didWin = Boolean(gameState.winnerId && gameState.winnerId === socketId)
   const canReady = gameState.players.length === 2 && gameState.status !== 'countdown' && gameState.status !== 'playing'
   const clearSeconds = gameState.status === 'finished' ? Math.max(0, (performance.now() - startedAt.current) / 1000) : 0
+  const showPromptSlots = gameState.status === 'playing'
 
   function clearTypingInput() {
     if (inputRef.current) {
@@ -102,111 +104,124 @@ export function DuelArena({
   }
 
   return (
-    <main className="grid min-h-[100svh] bg-white p-3 text-black max-lg:auto-rows-auto max-lg:gap-3 lg:h-[100svh] lg:grid-cols-[minmax(170px,18vw)_minmax(0,1fr)_minmax(170px,18vw)] lg:grid-rows-[minmax(130px,24svh)_minmax(0,38svh)_minmax(170px,30svh)] lg:gap-5 lg:overflow-hidden">
-      <aside className={joinClass(panelClass, 'grid content-start gap-3 lg:col-start-1 lg:row-start-1')}>
-        <h2 className="text-3xl font-bold">방 정보</h2>
-        <strong className="text-xl">{gameState.id}</strong>
-        <p className="font-bold">{gameState.players.length}/2명</p>
-        <p>{statusText(gameState.status)}</p>
+    <main className="grid min-h-[100svh] bg-[var(--paper)] p-3 text-[var(--ink)] max-lg:auto-rows-auto max-lg:gap-4 lg:h-[100svh] lg:grid-cols-[minmax(210px,17vw)_minmax(0,1fr)_minmax(210px,17vw)] lg:grid-rows-[minmax(136px,0.75fr)_minmax(270px,1.5fr)_minmax(210px,1fr)] lg:gap-4 lg:overflow-hidden">
+      <aside className={joinClass(panelClass, 'grid content-start gap-3 overflow-y-auto lg:col-start-1 lg:row-start-1')}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-black text-[var(--danger)]">방 정보</h2>
+          <span className="rounded bg-[var(--panel)] px-3 py-1 text-sm font-black text-[var(--muted)]">{statusText(gameState.status)}</span>
+        </div>
+        <strong className="truncate text-[clamp(2rem,3vw,3.3rem)] font-black leading-none">{gameState.id}</strong>
+        <div className="flex items-center justify-between gap-3 text-base font-black text-[var(--muted)]">
+          <span>{gameState.players.length}/2명</span>
+          <span>{gameState.status === 'waiting' ? '준비 대기' : statusText(gameState.status)}</span>
+        </div>
         <div className="grid gap-2 text-sm">
           {gameState.players.map((player) => (
-            <span className="border-2 border-black bg-white px-2 py-1" key={player.socketId}>
-              {player.nickname} {player.ready ? '준비완료' : '대기'}
+            <span className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded bg-[var(--panel)] px-3 py-1.5 font-bold text-[var(--muted)]" key={player.socketId}>
+              <b className="truncate">{player.nickname}</b>
+              <small>{player.ready ? '준비완료' : '대기'}</small>
             </span>
           ))}
         </div>
       </aside>
 
-      <section
-        className={joinClass(panelClass, 'relative grid content-center gap-3 lg:col-start-2 lg:row-start-1', opponentStrike && 'animate-[hp-hit_220ms_ease-out]')}
-        aria-label="상대방 HP"
-      >
-        <div className="flex items-center gap-4">
-          <span className="shrink-0 text-3xl font-bold">상대방 HP</span>
-          <strong className="text-3xl font-bold">{opponentHp}</strong>
-          <div className="h-8 min-w-0 flex-1 border-[3px] border-black bg-white">
-            <div className="h-full bg-[#999999] transition-[width] duration-300" style={{ width: `${opponentHpPercent}%` }} />
+      <section className={joinClass(panelClass, 'relative grid content-center gap-4 overflow-hidden lg:col-start-2 lg:row-start-1', opponentStrike && 'animate-[hp-hit_220ms_ease-out]')} aria-label="상대방 HP">
+        <div className="flex items-center min-w-0 gap-4">
+          <span className="shrink-0 text-[clamp(1.5rem,2.2vw,2.6rem)] font-black">상대 HP</span>
+          <strong className="text-[clamp(2rem,3vw,3.3rem)] font-black text-[var(--danger)]">{opponentHp}</strong>
+          <div className="h-6 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-white">
+            <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--danger),#f59d2a)] transition-[width] duration-300" style={{ width: `${opponentHpPercent}%` }} />
           </div>
         </div>
-        <small className="font-bold">{getThreatLabel(opponentHpPercent)}</small>
+        <small className="font-black text-[var(--muted)]">{getThreatLabel(opponentHpPercent)}</small>
         {opponentStrike && (
-          <output key={opponentStrike.id} className="absolute right-5 top-4 animate-[damage-pop_650ms_ease-out] text-2xl font-bold text-red-600" aria-live="polite">
+          <output key={opponentStrike.id} className="absolute right-6 top-5 animate-[damage-pop_650ms_ease-out] text-3xl font-black text-[var(--danger)]" aria-live="polite">
             -{opponentStrike.damage}
           </output>
         )}
       </section>
 
-      <aside className={joinClass(panelClass, 'grid content-start gap-3 lg:col-start-3 lg:row-start-1')}>
-        <h2 className="text-center text-3xl font-bold">상대방 정보</h2>
-        <strong className="truncate text-center text-2xl">{opponent?.nickname ?? '상대 대기'}</strong>
-        <p className="text-center font-bold">HP {opponentHp}</p>
-        <p className="text-center">{opponent?.ready ? '준비 완료' : '대기 중'}</p>
+      <aside className={joinClass(panelClass, 'grid content-start gap-3 overflow-y-auto lg:col-start-3 lg:row-start-1 pt-2')}>
+
+        <h2 className="text-sm font-black text-[var(--danger)] ">상대방 정보</h2>
+        <strong className="truncate text-[clamp(2rem,3vw,3.3rem)] font-black leading-none">{opponent?.nickname ?? '상대 대기'}</strong>
+        <p className="font-bold text-[var(--muted)]">{opponent?.ready ? '준비 완료' : '대기 중'}</p>
       </aside>
 
-      <section className={joinClass(panelClass, 'relative grid min-h-[300px] content-start gap-4 overflow-hidden lg:col-span-3 lg:row-start-2 lg:min-h-0')}>
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-4xl font-bold">문장 보드</h2>
-          <strong className="border-2 border-black bg-white px-3 py-1 text-lg">
-            {gameState.status === 'countdown'
-              ? `${gameState.countdown}`
-              : gameState.status === 'waiting'
-                ? '준비 완료를 눌러주세요'
-                : 'Enter로 제출'}
-          </strong>
-        </div>
+      <section className={joinClass(panelClass, 'relative grid min-h-[clamp(280px,44svh,430px)] content-start gap-4 overflow-hidden lg:col-span-3 lg:row-start-2 lg:min-h-0')}>
 
-        {gameState.status === 'countdown' && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-[#eeeeee]/90 text-7xl font-bold animate-[countdown-pop_360ms_ease-out]">
-            {gameState.countdown ?? '시작'}
+        {gameState.status === 'finished' ? (
+          <div className="grid min-h-0 place-items-center gap-4 overflow-hidden rounded-lg bg-[var(--panel)] p-[clamp(1rem,3vw,2rem)] text-center">
+            <p className={`text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-none ${didWin ? 'text-[var(--self-dark)]' : 'text-[var(--danger)]'}`}>{didWin ? '승리' : '패배'}</p>
+            <strong className="text-[clamp(1.3rem,3vw,2.5rem)] font-black">{winner?.nickname ?? '승자'} 승</strong>
+            <p className="max-w-2xl text-[clamp(1rem,2vw,1.45rem)] font-bold text-[var(--muted)]">아래 결과를 확인하고 다시 준비하거나 로비로 이동하세요.</p>
+          </div>
+        ) : !showPromptSlots ? (
+          <div className="grid min-h-0 place-items-center gap-5 overflow-hidden rounded-lg bg-[var(--panel)] p-[clamp(1rem,3vw,2rem)]">
+            <div className="grid w-full max-w-4xl gap-3 sm:grid-cols-2">
+              {gameState.players.map((player) => (
+                <div className="grid gap-2 rounded-lg bg-white p-4 shadow-[0_2px_8px_rgba(15,15,15,0.08)]" key={player.socketId}>
+                  <span className="text-sm font-black text-[var(--muted)]">{player.socketId === socketId ? '나' : '상대'}</span>
+                  <strong className="truncate text-[clamp(1.4rem,3vw,2.4rem)] font-black">{player.nickname}</strong>
+                  <span className={joinClass('rounded-md px-3 py-2 text-center text-base font-black', player.ready ? 'bg-[#e8f8ed] text-[var(--self-dark)]' : 'bg-[var(--panel)] text-[var(--muted)]')}>
+                    {player.ready ? '준비 완료' : '대기 중'}
+                  </span>
+                </div>
+              ))}
+              {gameState.players.length < 2 && (
+                <div className="grid gap-2 rounded-lg bg-white p-4 shadow-[0_2px_8px_rgba(15,15,15,0.08)]">
+                  <span className="text-sm font-black text-[var(--muted)]">상대</span>
+                  <strong className="text-[clamp(1.4rem,3vw,2.4rem)] font-black text-[var(--muted)]">입장 대기</strong>
+                  <span className="rounded-md bg-[var(--panel)] px-3 py-2 text-center text-base font-black text-[var(--muted)]">링크 공유 필요</span>
+                </div>
+              )}
+            </div>
+            {gameState.status === 'countdown' ? (
+              <div className="animate-[countdown-pop_360ms_ease-out] text-center text-[clamp(4rem,15vw,9rem)] font-black leading-none">{gameState.countdown ?? '시작'}</div>
+            ) : (
+              <p className="max-w-2xl text-center text-[clamp(1rem,2vw,1.4rem)] font-black text-[var(--muted)]">두 이용자가 모두 준비 완료를 누르면 게임이 시작됩니다.</p>
+            )}
+          </div>
+        ) : (
+          <div className={joinClass('grid min-h-0 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-4', feedback === 'miss' && 'animate-[card-miss_260ms_ease-out]')} key={wrongPulse}>
+            {gameState.slots.map((slot) => (
+              <div className="grid min-h-[clamp(64px,10svh,96px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-[var(--line)] bg-white px-4 py-3 shadow-[0_2px_8px_rgba(15,15,15,0.09)]" key={slot.id}>
+                <strong className="truncate text-[clamp(1.2rem,2vw,2rem)] font-black">{slot.text}</strong>
+                <small className="text-[clamp(1.2rem,2vw,1.8rem)] font-black text-[var(--danger)]">{damageByTier[slot.tier] + Math.floor(slot.text.length / 4)}</small>
+              </div>
+            ))}
           </div>
         )}
-
-        <div
-          className={joinClass(
-            'grid min-h-0 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-4',
-            feedback === 'miss' && 'animate-[card-miss_260ms_ease-out]',
-          )}
-          key={wrongPulse}
-        >
-          {gameState.slots.map((slot) => (
-            <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-[3px] border-black bg-white px-4 py-3" key={slot.id}>
-              <strong className="truncate text-xl font-bold xl:text-2xl">{slot.text}</strong>
-              <small className="text-xl font-bold text-red-600">{damageByTier[slot.tier] + Math.floor(slot.text.length / 4)}</small>
-            </div>
-          ))}
-        </div>
       </section>
 
-      <aside className={joinClass(panelClass, 'grid content-center gap-3 lg:col-start-1 lg:row-start-3')}>
-        <h2 className="text-center text-3xl font-bold">내 정보</h2>
-        <strong className="truncate text-center text-2xl">{me?.nickname ?? nickname}</strong>
-        <p className="text-center font-bold">HP {myHp}</p>
-        <div className="grid grid-cols-2 gap-2 text-sm font-bold">
-          <span className="border-2 border-black bg-white px-2 py-1">입력 {typedCount}</span>
-          <span className="border-2 border-black bg-white px-2 py-1">정확도 {accuracy.toFixed(1)}%</span>
-          <span className="border-2 border-black bg-white px-2 py-1">피해 {totalDamage}</span>
-          <span className="border-2 border-black bg-white px-2 py-1">선점 {lockedCount}</span>
+      <aside className={joinClass(panelClass, 'grid content-center gap-4 overflow-y-auto lg:col-start-1 lg:row-start-3 ')}>
+        <div className='flex items-center justify-center '>
+          <strong className="truncate text-[clamp(2rem,3vw,3.3rem)] font-black leading-none">{me?.nickname ?? nickname}</strong>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-sm font-black">
+          <span className="rounded bg-[var(--panel)] px-3 py-2">입력 {typedCount}</span>
+          <span className="rounded bg-[var(--panel)] px-3 py-2">정확도 {accuracy.toFixed(1)}%</span>
+          <span className="rounded bg-[var(--panel)] px-3 py-2">피해 {totalDamage}</span>
+          <span className="rounded bg-[var(--panel)] px-3 py-2">선점 {lockedCount}</span>
         </div>
       </aside>
 
-      <section className="grid min-h-[260px] min-w-0 gap-4 overflow-hidden lg:col-start-2 lg:col-span-2 lg:row-start-3 lg:min-h-0">
-        <div className={joinClass(panelClass, 'relative flex items-center gap-4', myStrike && 'animate-[hp-hit_220ms_ease-out]')}>
-          <span className="shrink-0 text-3xl font-bold">내 HP</span>
-          <strong className="text-3xl font-bold">{myHp}</strong>
-          <div className="h-8 min-w-0 flex-1 border-[3px] border-black bg-white">
-            <div className="h-full bg-[#999999] transition-[width] duration-300" style={{ width: `${myHpPercent}%` }} />
+      <section className="grid min-h-[clamp(230px,32svh,330px)] min-w-0 gap-3 overflow-hidden lg:col-start-2 lg:col-span-2 lg:row-start-3 lg:min-h-0">
+        <div className={joinClass(panelClass, 'relative flex min-w-0 items-center gap-4 overflow-hidden', myStrike && 'animate-[hp-hit_220ms_ease-out]')}>
+          <span className="shrink-0 text-[clamp(1.5rem,2.2vw,2.6rem)] font-black">내 HP</span>
+          <strong className="text-[clamp(2rem,3vw,3.3rem)] font-black text-[var(--self-dark)]">{myHp}</strong>
+          <div className="h-6 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-white">
+            <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--self),#d7f57a)] transition-[width] duration-300" style={{ width: `${myHpPercent}%` }} />
           </div>
           {myStrike && (
-            <output key={myStrike.id} className="absolute right-5 top-2 animate-[damage-pop_650ms_ease-out] text-2xl font-bold text-red-600" aria-live="polite">
+            <output key={myStrike.id} className="absolute right-6 top-5 animate-[damage-pop_650ms_ease-out] text-3xl font-black text-[var(--danger)]" aria-live="polite">
               -{myStrike.damage}
             </output>
           )}
         </div>
 
         {gameState.status === 'finished' ? (
-          <div className={joinClass(panelClass, 'grid min-h-0 gap-3 overflow-y-auto bg-white')}>
-            <p className="text-xl font-bold">{didWin ? '승리' : '패배'}</p>
-            <h1 className="text-3xl font-bold">{winner?.nickname ?? '승자'} 승</h1>
+          <div className={joinClass(panelClass, 'grid min-h-0 gap-3 overflow-y-auto')}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
                 ['입력 수', typedCount],
@@ -214,14 +229,14 @@ export function DuelArena({
                 ['총 데미지', totalDamage],
                 ['시간', `${clearSeconds.toFixed(1)}s`],
               ].map(([label, value]) => (
-                <span className="border-2 border-black bg-[#eeeeee] px-3 py-2 font-bold" key={label}>
+                <span className="rounded-md bg-[var(--panel)] px-3 py-2 font-black" key={label}>
                   <b className="block text-xl">{value}</b>
                   {label}
                 </span>
               ))}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <button className={buttonClass} type="button" onClick={readyGame}>
+              <button className={`${buttonClass} bg-[var(--ink)] text-white hover:bg-[#2b2b2b]`} type="button" onClick={readyGame}>
                 다시 준비하기
               </button>
               <button className={buttonClass} type="button" onClick={leaveRoom}>
@@ -230,23 +245,20 @@ export function DuelArena({
             </div>
           </div>
         ) : (
-          <div className={joinClass(panelClass, 'relative grid min-h-0 min-w-0 gap-3 bg-white')}>
+          <div className={joinClass(panelClass, 'relative grid min-h-0 min-w-0 gap-3 overflow-hidden')}>
             {gameState.status === 'waiting' ? (
-              <div className="grid place-items-center border-[3px] border-black bg-[#eeeeee] p-8 text-center text-2xl font-bold">
+              <div className="grid min-h-[clamp(86px,14svh,150px)] place-items-center rounded-lg bg-[var(--panel)] p-4 text-center text-[clamp(1.1rem,2.2vw,1.8rem)] font-black text-[var(--muted)]">
                 준비를 눌러주세요
               </div>
             ) : (
               <label
-                className={joinClass(
-                  'grid min-w-0 gap-3 border-[3px] border-black bg-[#eeeeee] p-4',
-                  feedback === 'miss' && 'animate-[input-miss_260ms_ease-out] border-red-600',
-                )}
+                className={joinClass('grid min-w-0 gap-3 rounded-lg bg-[var(--panel)] p-3 sm:p-4', feedback === 'miss' && 'animate-[input-miss_260ms_ease-out] ring-2 ring-[var(--danger)]')}
                 htmlFor="typing-input"
                 key={`input-${wrongPulse}`}
               >
-                <span className="text-2xl font-bold">{feedback === 'miss' ? '일치 실패' : '내 입력 창'}</span>
+                <span className="text-[clamp(1.35rem,2.4vw,2.4rem)] font-black">{feedback === 'miss' ? '일치 실패' : '내 입력 창'}</span>
                 <input
-                  className="min-h-16 min-w-0 border-[3px] border-black bg-white px-4 text-2xl font-bold outline-none"
+                  className="min-h-[clamp(52px,8svh,76px)] min-w-0 rounded-md border-2 border-[var(--line)] bg-white px-4 text-[clamp(1.05rem,2.1vw,1.8rem)] font-bold outline-none"
                   autoComplete="off"
                   autoFocus
                   disabled={gameState.status !== 'playing'}
@@ -283,7 +295,7 @@ export function DuelArena({
 
             <div className="flex flex-wrap justify-end gap-2 lg:absolute lg:bottom-4 lg:right-4">
               {gameState.status === 'waiting' && (
-                <button className={buttonClass} disabled={!canReady} onClick={me?.ready ? cancelReady : readyGame} type="button">
+                <button className={`${buttonClass} bg-[var(--ink)]  hover:bg-[#2b2b2b]`} disabled={!canReady} onClick={me?.ready ? cancelReady : readyGame} type="button">
                   {me?.ready ? '준비 취소' : '준비'}
                 </button>
               )}
@@ -291,7 +303,7 @@ export function DuelArena({
                 나가기
               </button>
             </div>
-            {message && <p className="pr-0 font-bold lg:pr-40">{message}</p>}
+            {message && <p className="pr-0 font-black text-[var(--danger)] lg:pr-40">{message}</p>}
           </div>
         )}
       </section>
