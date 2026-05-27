@@ -3,6 +3,12 @@ import { io, type Socket } from 'socket.io-client'
 import { SOCKET_URL } from '../constants'
 import type { Feedback, GameState, HitEvent, RoomListItem, Strike } from '../types'
 
+type CreateRoomOptions = {
+  maxHp: number
+  nickname: string
+  title: string
+}
+
 export function useSocketGame() {
   const socketRef = useRef<Socket | null>(null)
   const startedAt = useRef(performance.now())
@@ -116,8 +122,8 @@ export function useSocketGame() {
   }, [myStrike])
 
   // 로비에서 새 방을 만들고 바로 해당 방에 참가한다.
-  function createRoom(nickname: string) {
-    socketRef.current?.emit('room:create', { nickname })
+  function createRoom({ maxHp, nickname, title }: CreateRoomOptions) {
+    socketRef.current?.emit('room:create', { maxHp, nickname, title })
   }
 
   // 방 코드 또는 방 목록에서 선택한 방으로 참가한다.
@@ -146,6 +152,16 @@ export function useSocketGame() {
   function cancelReady() {
     socketRef.current?.emit('game:unready')
     setMessage('준비를 취소했습니다.')
+  }
+
+  // 방장만 호출하는 시작 요청이다. 서버가 준비 상태와 권한을 최종 검증한다.
+  function startGame() {
+    socketRef.current?.emit('game:start')
+  }
+
+  // 플레이 중 기권을 요청한다. 서버가 상대 승리로 게임을 종료한다.
+  function surrenderGame() {
+    socketRef.current?.emit('game:surrender')
   }
 
   // 입력한 문장을 서버에 제출한다. 정답 여부와 데미지는 서버가 판정한다.
@@ -178,6 +194,8 @@ export function useSocketGame() {
     setTypedCount,
     socketId,
     startedAt,
+    startGame,
+    surrenderGame,
     submitText,
     totalDamage,
     typedCount,

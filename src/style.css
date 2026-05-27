@@ -128,6 +128,21 @@ input:focus-visible {
   }
 }
 
+@keyframes ready-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 2px 3px 0 rgba(15, 15, 15, 0.1);
+  }
+  45% {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 2px 8px 0 rgba(15, 15, 15, 0.08);
+  }
+  62% {
+    transform: translateY(0) scale(0.99);
+  }
+}
+
 @keyframes damage-pop {
   0% {
     opacity: 0;

@@ -1,16 +1,20 @@
 import type { RoomListItem } from '../types'
 
 type LobbyProps = {
-  createRoom: (nickname: string) => void
+  createRoom: (options: { maxHp: number; nickname: string; title: string }) => void
   isConnected: boolean
   joinRoom: (nickname: string, roomId: string) => void
   message: string
   nickname: string
   refreshRooms: () => void
   roomCode: string
+  roomMaxHp: number
+  roomTitle: string
   rooms: RoomListItem[]
   setNickname: (nickname: string) => void
   setRoomCode: (roomCode: string) => void
+  setRoomMaxHp: (maxHp: number) => void
+  setRoomTitle: (title: string) => void
 }
 
 const panelClass = 'rounded-lg border-2 border-[var(--ink)] bg-white/95 p-5 shadow-[6px_8px_0_rgba(15,15,15,0.16)]'
@@ -27,9 +31,13 @@ export function Lobby({
   nickname,
   refreshRooms,
   roomCode,
+  roomMaxHp,
+  roomTitle,
   rooms,
   setNickname,
   setRoomCode,
+  setRoomMaxHp,
+  setRoomTitle,
 }: LobbyProps) {
   return (
     <main className="grid min-h-[100svh] place-items-center bg-[var(--paper)] p-4 text-[var(--ink)]">
@@ -54,8 +62,32 @@ export function Lobby({
           </label>
 
           <div className={panelClass}>
+            <div className="grid gap-3 mb-4 sm:grid-cols-[minmax(0,1fr)_140px]">
+              <label className="grid gap-2">
+                <span className="font-black">방 제목</span>
+                <input
+                  className={inputClass}
+                  maxLength={24}
+                  onChange={(event) => setRoomTitle(event.target.value)}
+                  placeholder="한판 붙자"
+                  value={roomTitle}
+                />
+              </label>
+              <label className="grid gap-2">
+                <span className="font-black">최대 HP</span>
+                <input
+                  className={inputClass}
+                  max={300}
+                  min={50}
+                  onChange={(event) => setRoomMaxHp(Number(event.target.value))}
+                  step={10}
+                  type="number"
+                  value={roomMaxHp}
+                />
+              </label>
+            </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <button className={`${buttonClass} bg-[var(--ink)]  hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom(nickname)} type="button">
+              <button className={`${buttonClass} bg-[var(--ink)] text-[var(--ink)] hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom({ maxHp: roomMaxHp, nickname, title: roomTitle })} type="button">
                 방 만들기
               </button>
               <button className={buttonClass} disabled={!roomCode || !isConnected} onClick={() => joinRoom(nickname, roomCode)} type="button">
@@ -81,14 +113,21 @@ export function Lobby({
               <div className="grid gap-2 pr-1 overflow-y-auto max-h-60">
                 {rooms.map((room) => (
                   <button
-                    className="grid grid-cols-[80px_minmax(0,1fr)_40px] items-center gap-3 rounded-md border border-[var(--line)] bg-white p-3 text-left shadow-[0_2px_8px_rgba(15,15,15,0.08)] transition hover:border-[var(--ink)]"
+                    className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-[var(--line)] bg-white p-3 text-left shadow-[0_2px_8px_rgba(15,15,15,0.08)] transition hover:border-[var(--ink)]"
                     key={room.id}
                     onClick={() => joinRoom(nickname, room.id)}
                     type="button"
                   >
                     <span className="font-black">{room.id}</span>
-                    <strong className="truncate">{room.players[0]?.nickname ?? '대기 중'}</strong>
-                    <small className="font-black text-[var(--muted)]">{room.playerCount}/2</small>
+                    <span className="grid min-w-0">
+                      <strong className="truncate">{room.roomTitle || room.title || room.id}</strong>
+                      <small className="truncate font-bold text-[var(--muted)]">
+                        방장 {room.players.find((player) => player.socketId === room.hostId)?.nickname ?? room.players[0]?.nickname ?? '대기 중'}
+                      </small>
+                    </span>
+                    <small className="whitespace-nowrap font-black text-[var(--muted)]">
+                      {room.playerCount}/2 · HP {room.maxHp}
+                    </small>
                   </button>
                 ))}
               </div>

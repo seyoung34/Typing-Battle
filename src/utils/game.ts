@@ -1,4 +1,3 @@
-import { MAX_HP } from '../constants'
 import type { GameState } from '../types'
 
 // 타이핑 통계에 포함할 실제 입력 키만 고른다.
@@ -15,8 +14,8 @@ export function getPlayerPair(state: GameState | null, socketId: string | undefi
 }
 
 // HP 값을 0~100% 사이의 프로그레스 바 너비로 변환한다.
-export function getHpPercent(hp: number) {
-  return Math.max(0, (hp / MAX_HP) * 100)
+export function getHpPercent(hp: number, maxHp: number) {
+  return Math.max(0, (hp / maxHp) * 100)
 }
 
 // 상대 HP 비율에 따라 간단한 전투 상태 문구를 만든다.

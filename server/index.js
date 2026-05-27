@@ -3,34 +3,32 @@ import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Server } from 'socket.io'
+import { loadPromptBank } from './prompts.js'
 
 const PORT = Number(process.env.PORT ?? 3001)
-const MAX_HP = 100
+const DEFAULT_MAX_HP = 100
+const MIN_MAX_HP = 50
+const MAX_MAX_HP = 300
 const SLOT_COUNT = 8
 const COUNTDOWN_SECONDS = [3, 2, 1]
-
-const promptDeck = [
-  { id: 'rush', text: '돌격', tier: 'quick' },
-  { id: 'break-wall', text: '벽 부숴', tier: 'combo' },
-  { id: 'no-gap', text: '빈틈 없다', tier: 'combo' },
-  { id: 'first-hit', text: '먼저 친다', tier: 'combo' },
-  { id: 'warm-hands', text: '손 풀렸지', tier: 'combo' },
-  { id: 'speed-up', text: '타자 속도 올려', tier: 'heavy' },
-  { id: 'one-more-hit', text: '한 방 더 간다', tier: 'heavy' },
-  { id: 'clean-hit', text: '정확하게 꽂아', tier: 'heavy' },
-  { id: 'wall-lost', text: '벽은 이미 졌다', tier: 'heavy' },
-  { id: 'last-combo', text: '마지막 콤보 입력', tier: 'heavy' },
-  { id: 'dont-blink', text: '눈 깜빡 마', tier: 'combo' },
-  { id: 'crack-open', text: '금이 간다', tier: 'quick' },
-]
-
-const damageByTier = {
-  quick: 8,
-  combo: 12,
-  heavy: 18,
-}
+const PROMPT_BANK = loadPromptBank()
 
 const rooms = new Map()
+
+function clampMaxHp(value) {
+  const nextHp = Number(value)
+
+  if (!Number.isFinite(nextHp)) {
+    return DEFAULT_MAX_HP
+  }
+
+  return Math.min(MAX_MAX_HP, Math.max(MIN_MAX_HP, Math.round(nextHp)))
+}
+
+function normalizeRoomTitle(title, fallbackId) {
+  const normalizedTitle = String(title ?? '').trim().slice(0, 24)
+  return normalizedTitle || `타이핑 방 ${fallbackId}`
+}
 
 function createRoomId() {
   let id = ''
@@ -42,12 +40,44 @@ function createRoomId() {
   return id
 }
 
-// 현재 방에서 이미 사용 중인 문장을 제외하고 새 문장 하나를 뽑는다.
+function pickWeightedCategory() {
+  const totalWeight = Object.values(PROMPT_BANK.weights).reduce((sum, weight) => sum + weight, 0)
+  let roll = Math.random() * totalWeight
+
+  for (const [category, weight] of Object.entries(PROMPT_BANK.weights)) {
+    roll -= weight
+
+    if (roll <= 0) {
+      return category
+    }
+  }
+
+  return 'word'
+}
+
+function randomPromptFrom(prompts) {
+  return prompts[Math.floor(Math.random() * prompts.length)]
+}
+
+// 현재 방에서 이미 사용 중인 문장을 제외하고 가중치에 맞는 새 문장 하나를 뽑는다.
 function pickPrompt(usedIds = [], blockedIds = []) {
-  const pool = promptDeck.filter((prompt) => !usedIds.includes(prompt.id) && !blockedIds.includes(prompt.id))
-  const fallbackPool = promptDeck.filter((prompt) => !blockedIds.includes(prompt.id))
-  const nextPool = pool.length > 0 ? pool : fallbackPool
-  return nextPool[Math.floor(Math.random() * nextPool.length)]
+  const blockedSet = new Set(blockedIds)
+  const usedSet = new Set(usedIds)
+  const category = pickWeightedCategory()
+  const categoryPool = PROMPT_BANK.byCategory[category].filter((prompt) => !usedSet.has(prompt.id) && !blockedSet.has(prompt.id))
+
+  if (categoryPool.length > 0) {
+    return randomPromptFrom(categoryPool)
+  }
+
+  const freshPool = PROMPT_BANK.all.filter((prompt) => !usedSet.has(prompt.id) && !blockedSet.has(prompt.id))
+
+  if (freshPool.length > 0) {
+    return randomPromptFrom(freshPool)
+  }
+
+  const fallbackPool = PROMPT_BANK.all.filter((prompt) => !blockedSet.has(prompt.id))
+  return randomPromptFrom(fallbackPool.length > 0 ? fallbackPool : PROMPT_BANK.all)
 }
 
 // 한 방의 공용 문장 보드에 들어갈 슬롯 목록을 만든다.
@@ -67,9 +97,9 @@ function createSlots(usedIds = []) {
 }
 
 // 소켓 연결 하나를 게임 플레이어 데이터로 변환한다.
-function makePlayer(socket, nickname) {
+function makePlayer(socket, nickname, maxHp) {
   return {
-    hp: MAX_HP,
+    hp: maxHp,
     nickname: String(nickname || '이름 없는 도전자').slice(0, 16),
     ready: false,
     socketId: socket.id,
@@ -80,13 +110,17 @@ function makePlayer(socket, nickname) {
 function publicRoom(room) {
   return {
     id: room.id,
+    hostId: room.hostId,
+    maxHp: room.maxHp,
     playerCount: room.players.length,
     players: room.players.map((player) => ({
       nickname: player.nickname,
       ready: player.ready,
       socketId: player.socketId,
     })),
+    roomTitle: room.title,
     status: room.status,
+    title: room.title,
   }
 }
 
@@ -94,7 +128,9 @@ function publicRoom(room) {
 function publicGameState(room) {
   return {
     countdown: room.countdown,
+    hostId: room.hostId,
     id: room.id,
+    maxHp: room.maxHp,
     players: room.players.map((player) => ({
       hp: player.hp,
       nickname: player.nickname,
@@ -102,7 +138,9 @@ function publicGameState(room) {
       socketId: player.socketId,
     })),
     slots: room.slots,
+    roomTitle: room.title,
     status: room.status,
+    title: room.title,
     usedPromptIds: room.usedPromptIds,
     winnerId: room.winnerId,
   }
@@ -135,12 +173,12 @@ function resetRoomForReady(room) {
   room.winnerId = undefined
   room.players = room.players.map((player) => ({
     ...player,
-    hp: MAX_HP,
+    hp: room.maxHp,
     ready: false,
   }))
 }
 
-// 두 플레이어가 모두 준비하면 3-2-1 카운트다운 후 게임을 시작한다.
+// 방장이 시작을 누르면 3-2-1 카운트다운 후 게임을 시작한다.
 function beginCountdown(io, room) {
   if (room.status === 'countdown') {
     return
@@ -164,18 +202,11 @@ function beginCountdown(io, room) {
     room.countdownTimer = undefined
     room.countdown = undefined
     room.status = 'playing'
-    room.players = room.players.map((player) => ({ ...player, hp: MAX_HP }))
+    room.players = room.players.map((player) => ({ ...player, hp: room.maxHp }))
     io.to(room.id).emit('game:started', publicGameState(room))
     io.to(room.id).emit('game:state', publicGameState(room))
     broadcastRoomList(io)
   }, 1000)
-}
-
-// 시작 조건을 만족하는지 확인하고 카운트다운을 트리거한다.
-function maybeStartCountdown(io, room) {
-  if (room.players.length === 2 && room.players.every((player) => player.ready)) {
-    beginCountdown(io, room)
-  }
 }
 
 // 방 입장 요청을 검증하고 참가자를 방에 연결한다.
@@ -196,7 +227,11 @@ function joinRoom(io, socket, room, nickname) {
   }
 
   socket.join(room.id)
-  room.players.push(makePlayer(socket, nickname))
+  room.players.push(makePlayer(socket, nickname, room.maxHp))
+
+  if (!room.hostId) {
+    room.hostId = socket.id
+  }
 
   if (room.slots.length === 0) {
     room.slots = createSlots()
@@ -228,6 +263,10 @@ function removePlayer(io, socketId) {
   if (room.players.length === 0) {
     rooms.delete(room.id)
   } else {
+    if (room.hostId === socketId) {
+      room.hostId = room.players[0].socketId
+    }
+
     resetRoomForReady(room)
     room.players = room.players.map((player) => ({ ...player, ready: false }))
     io.to(room.id).emit('player:left')
@@ -259,15 +298,18 @@ io.on('connection', (socket) => {
     socket.emit('room:listUpdated', roomList())
   })
 
-  socket.on('room:create', ({ nickname } = {}) => {
+  socket.on('room:create', ({ maxHp, nickname, title } = {}) => {
     const id = createRoomId()
     const room = {
       countdown: undefined,
       countdownTimer: undefined,
+      hostId: socket.id,
       id,
+      maxHp: clampMaxHp(maxHp),
       players: [],
       slots: createSlots(),
       status: 'waiting',
+      title: normalizeRoomTitle(title, id),
       usedPromptIds: [],
       winnerId: undefined,
     }
@@ -305,7 +347,26 @@ io.on('connection', (socket) => {
     }
 
     io.to(room.id).emit('game:state', publicGameState(room))
-    maybeStartCountdown(io, room)
+  })
+
+  socket.on('game:start', () => {
+    const room = findSocketRoom(socket.id)
+
+    if (!room || room.status !== 'waiting') {
+      return
+    }
+
+    if (room.hostId !== socket.id) {
+      socket.emit('room:error', '방장만 게임을 시작할 수 있습니다.')
+      return
+    }
+
+    if (room.players.length !== 2 || !room.players.every((player) => player.ready)) {
+      socket.emit('room:error', '두 명이 모두 준비해야 시작할 수 있습니다.')
+      return
+    }
+
+    beginCountdown(io, room)
   })
 
   socket.on('game:unready', () => {
@@ -343,7 +404,7 @@ io.on('connection', (socket) => {
       return
     }
 
-    const damage = damageByTier[prompt.tier] + Math.floor(prompt.text.length / 4)
+    const damage = prompt.damage
     defender.hp = Math.max(0, defender.hp - damage)
     room.usedPromptIds.push(prompt.id)
 
@@ -365,6 +426,30 @@ io.on('connection', (socket) => {
       io.to(room.id).emit('game:finished', publicGameState(room))
     }
 
+    io.to(room.id).emit('game:state', publicGameState(room))
+    broadcastRoomList(io)
+  })
+
+  socket.on('game:surrender', () => {
+    const room = findSocketRoom(socket.id)
+
+    if (!room || room.status !== 'playing') {
+      return
+    }
+
+    const surrenderer = room.players.find((player) => player.socketId === socket.id)
+    const winner = room.players.find((player) => player.socketId !== socket.id)
+
+    if (!surrenderer || !winner) {
+      return
+    }
+
+    surrenderer.hp = 0
+    room.status = 'finished'
+    room.winnerId = winner.socketId
+    room.players = room.players.map((player) => ({ ...player, ready: false }))
+
+    io.to(room.id).emit('game:finished', publicGameState(room))
     io.to(room.id).emit('game:state', publicGameState(room))
     broadcastRoomList(io)
   })

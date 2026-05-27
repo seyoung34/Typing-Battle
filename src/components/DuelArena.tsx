@@ -1,5 +1,5 @@
 import { useRef, type MutableRefObject } from 'react'
-import { damageByTier, MAX_HP } from '../constants'
+import { MAX_HP } from '../constants'
 import type { Feedback, GameState, Player, Strike } from '../types'
 import { getHpPercent, getThreatLabel, isTrackedKey } from '../utils/game'
 
@@ -21,6 +21,8 @@ type DuelArenaProps = {
   setWrongPulse: (updater: (current: number) => number) => void
   socketId: string | undefined
   startedAt: MutableRefObject<number>
+  startGame: () => void
+  surrenderGame: () => void
   submitText: (text: string) => void
   totalDamage: number
   typedCount: number
@@ -51,6 +53,8 @@ export function DuelArena({
   setWrongPulse,
   socketId,
   startedAt,
+  startGame,
+  surrenderGame,
   submitText,
   totalDamage,
   typedCount,
@@ -58,15 +62,19 @@ export function DuelArena({
 }: DuelArenaProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const isComposing = useRef(false)
-  const myHp = me?.hp ?? MAX_HP
-  const opponentHp = opponent?.hp ?? MAX_HP
-  const myHpPercent = getHpPercent(myHp)
-  const opponentHpPercent = getHpPercent(opponentHp)
+  const maxHp = gameState.maxHp ?? MAX_HP
+  const myHp = me?.hp ?? maxHp
+  const opponentHp = opponent?.hp ?? maxHp
+  const myHpPercent = getHpPercent(myHp, maxHp)
+  const opponentHpPercent = getHpPercent(opponentHp, maxHp)
   const lockedCount = gameState.usedPromptIds.length
   const winner = gameState.winnerId ? gameState.players.find((player) => player.socketId === gameState.winnerId) : undefined
   const didWin = Boolean(gameState.winnerId && gameState.winnerId === socketId)
+  const isHost = gameState.hostId === socketId
   const canReady = gameState.players.length === 2 && gameState.status !== 'countdown' && gameState.status !== 'playing'
+  const canStart = isHost && gameState.status === 'waiting' && gameState.players.length === 2 && gameState.players.every((player) => player.ready)
   const clearSeconds = gameState.status === 'finished' ? Math.max(0, (performance.now() - startedAt.current) / 1000) : 0
+  const roomTitle = gameState.roomTitle || gameState.title || gameState.id
   const showPromptSlots = gameState.status === 'playing'
   const readySlots = [gameState.players[0], gameState.players[1]]
 
@@ -100,18 +108,24 @@ export function DuelArena({
       <aside className={joinClass(panelClass, 'grid content-start gap-2 overflow-hidden p-3 lg:col-start-1 lg:row-start-1')}>
         <div className="flex items-center justify-between min-w-0 gap-2 flex-nowrap">
 
-          <div className="flex items-center justify-between block w-full min-w-0 shrink-0 flex-nowrap">
-            <strong className="truncate text-[clamp(1.35rem,2.4vw,2.5rem)] font-black leading-none">{gameState.id}</strong>
+          <div className="flex items-center justify-between w-full min-w-0 gap-2 shrink-0">
+
+            <div className="grid min-w-0 flex-1 gap-1">
+              <span className="text-[clamp(0.68rem,0.82vw,0.78rem)] font-black text-[var(--danger)]">방 이름</span>
+              <strong className="min-w-0 truncate text-[clamp(1.15rem,2vw,2.05rem)] font-black leading-none text-black" title={roomTitle}>{roomTitle}</strong>
+            </div>
+
             <button className="whitespace-nowrap rounded-md border-2 border-[var(--danger)] bg-white px-2 py-1 text-[clamp(0.68rem,0.82vw,0.8125rem)] font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white" onClick={leaveRoom} type="button">
               나가기
             </button>
           </div>
         </div>
-        <div className="flex items-center min-w-0 mt-2">
+        <div className={joinClass('grid min-w-0 gap-2 mt-2', gameState.status === 'waiting' && isHost && 'grid-cols-2')}>
           {gameState.status === 'waiting' && (
             <button
               className={joinClass(
                 'w-full whitespace-nowrap rounded-md border-2 px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:shadow-none',
+                canReady && !me?.ready && 'animate-[ready-bounce_1.35s_ease-in-out_infinite]',
                 canReady
                   ? 'border-[#7bbf75] bg-[var(--panel)] text-[#3f7f3c] hover:bg-[#d9f2c6]'
                   : 'border-[#cfe3c5] bg-[var(--panel)] text-[#8ca482]',
@@ -121,6 +135,30 @@ export function DuelArena({
               type="button"
             >
               {me?.ready ? '준비 취소' : '준비'}
+            </button>
+          )}
+          {gameState.status === 'waiting' && isHost && (
+            <button
+              className={joinClass(
+                'w-full whitespace-nowrap rounded-md border-2 px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:shadow-none',
+                canStart
+                  ? 'border-[var(--ink)] bg-[#e7f7d8] text-[var(--ink)] hover:bg-[#d9f2c6]'
+                  : 'border-[#dfe8d8] bg-[var(--panel)] text-[var(--muted)]',
+              )}
+              disabled={!canStart}
+              onClick={startGame}
+              type="button"
+            >
+              게임 시작
+            </button>
+          )}
+          {gameState.status === 'playing' && (
+            <button
+              className="w-full whitespace-nowrap rounded-md border-2 border-[var(--danger)] bg-white px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black text-[var(--danger)] shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 hover:bg-[var(--danger)] hover:text-white active:translate-y-0"
+              onClick={surrenderGame}
+              type="button"
+            >
+              기권
             </button>
           )}
           {gameState.status === 'finished' && (
@@ -158,10 +196,11 @@ export function DuelArena({
 
         <h2 className="whitespace-nowrap text-[clamp(0.75rem,1vw,0.875rem)] font-black text-[var(--danger)]">상대방 정보</h2>
         <strong className="truncate text-[clamp(1.35rem,2.4vw,2.5rem)] font-black leading-none">{opponent?.nickname ?? '상대 대기'}</strong>
+        {opponent?.socketId === gameState.hostId && <span className="w-fit rounded bg-[#e9f8df] px-2 py-1 text-xs font-black text-[#3f7f3c]">방장</span>}
         <p className="text-[clamp(0.78rem,1.1vw,0.95rem)] font-bold text-[var(--muted)]">{opponent?.ready ? '준비 완료' : '대기 중'}</p>
       </aside>
 
-      <section className={joinClass(panelClass, 'relative grid min-h-[clamp(280px,44svh,430px)] content-center gap-4 overflow-hidden lg:col-span-3 lg:row-start-2 lg:min-h-0')}>
+      <section className={joinClass(panelClass, 'relative grid min-h-[clamp(280px,44svh,430px)] content-stretch gap-4 overflow-hidden lg:col-span-3 lg:row-start-2 lg:min-h-0')}>
 
         {gameState.status === 'finished' ? (
           <div className="grid min-h-0 place-items-center gap-4 overflow-hidden rounded-lg bg-[var(--panel)] p-[clamp(1rem,3vw,2rem)] text-center">
@@ -218,14 +257,32 @@ export function DuelArena({
                 </div>
               )}
             </div>
-            <p className="max-w-2xl text-center text-[clamp(1rem,2vw,1.4rem)] font-black text-[var(--muted)]">두 이용자가 모두 준비 완료를 누르면 게임이 시작됩니다.</p>
+            <p className="max-w-2xl text-center text-[clamp(1rem,2vw,1.4rem)] font-black text-[var(--muted)]">
+              {gameState.players.every((player) => player.ready) && gameState.players.length === 2
+                ? isHost
+                  ? '모두 준비 완료. 방장이 게임 시작을 누르세요.'
+                  : '모두 준비 완료. 방장이 시작을 누르는 중입니다.'
+                : '두 이용자가 모두 준비 완료를 누른 뒤 방장이 시작합니다.'}
+            </p>
           </div>
         ) : (
-          <div className={joinClass('grid min-h-0 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-4', feedback === 'miss' && 'animate-[card-miss_260ms_ease-out]')} key={wrongPulse}>
+          <div className={joinClass('grid h-full min-h-0 auto-rows-fr grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-4', feedback === 'miss' && 'animate-[card-miss_260ms_ease-out]')} key={wrongPulse}>
             {gameState.slots.map((slot) => (
-              <div className="grid min-h-[clamp(64px,10svh,96px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-[var(--line)] bg-white px-4 py-3 shadow-[0_2px_8px_rgba(15,15,15,0.09)]" key={slot.id}>
-                <strong className="truncate text-[clamp(1.2rem,2vw,2rem)] font-black">{slot.text}</strong>
-                <small className="text-[clamp(1.2rem,2vw,1.8rem)] font-black text-[var(--danger)]">{damageByTier[slot.tier] + Math.floor(slot.text.length / 4)}</small>
+              <div className="grid min-h-[clamp(78px,12svh,128px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-[var(--line)] bg-white px-4 py-3 shadow-[0_2px_8px_rgba(15,15,15,0.09)]" key={slot.id}>
+                <strong
+                  className={joinClass(
+                    'min-w-0 overflow-hidden font-black leading-tight [overflow-wrap:anywhere]',
+                    slot.text.length > 36
+                      ? 'line-clamp-4 text-[clamp(0.86rem,1.25vw,1.16rem)]'
+                      : slot.text.length > 16
+                        ? 'line-clamp-3 text-[clamp(0.98rem,1.55vw,1.45rem)]'
+                        : 'line-clamp-2 text-[clamp(1.2rem,2vw,2rem)]',
+                  )}
+                  title={slot.text}
+                >
+                  {slot.text}
+                </strong>
+                <small className="text-[clamp(1.2rem,2vw,1.8rem)] font-black text-[var(--danger)]">{slot.damage}</small>
               </div>
             ))}
           </div>

@@ -8,6 +8,8 @@ import './style.css'
 
 function App() {
   const [nickname, setNickname] = useState('도전자')
+  const [roomMaxHp, setRoomMaxHp] = useState(100)
+  const [roomTitle, setRoomTitle] = useState('한판 붙자')
   const [roomCode, setRoomCode] = useState('')
   const game = useSocketGame()
   const { me, opponent } = getPlayerPair(game.gameState, game.socketId)
@@ -23,9 +25,13 @@ function App() {
         nickname={nickname}
         refreshRooms={game.refreshRooms}
         roomCode={roomCode}
+        roomMaxHp={roomMaxHp}
+        roomTitle={roomTitle}
         rooms={game.rooms}
         setNickname={setNickname}
         setRoomCode={setRoomCode}
+        setRoomMaxHp={setRoomMaxHp}
+        setRoomTitle={setRoomTitle}
       />
     )
   }
@@ -49,6 +55,8 @@ function App() {
       setWrongPulse={game.setWrongPulse}
       socketId={game.socketId}
       startedAt={game.startedAt}
+      startGame={game.startGame}
+      surrenderGame={game.surrenderGame}
       submitText={game.submitText}
       totalDamage={game.totalDamage}
       typedCount={game.typedCount}
