@@ -1,6 +1,9 @@
 import { useRef, type MutableRefObject } from 'react'
 import { MAX_HP } from '../constants'
+import { PromptBoard } from './duel/PromptBoard'
+import { RoomInfoPanel } from './duel/RoomInfoPanel'
 import type { Feedback, GameState, Player, Strike } from '../types'
+import { joinClass } from '../utils/className'
 import { getHpPercent, getThreatLabel, isTrackedKey } from '../utils/game'
 
 type DuelArenaProps = {
@@ -30,10 +33,6 @@ type DuelArenaProps = {
 }
 
 const panelClass = 'min-w-0 rounded-lg border-2 border-[var(--ink)] bg-white/95 p-4 shadow-[6px_8px_0_rgba(15,15,15,0.16)]'
-
-function joinClass(...classes: Array<string | false | null | undefined>) {
-  return classes.filter(Boolean).join(' ')
-}
 
 export function DuelArena({
   accuracy,
@@ -106,74 +105,19 @@ export function DuelArena({
   return (
     <main className="grid min-h-[100svh] bg-[var(--paper)] p-3 text-[var(--ink)] max-lg:auto-rows-auto max-lg:gap-4 lg:h-[100svh] lg:grid-cols-[minmax(235px,19vw)_minmax(0,1fr)_minmax(235px,19vw)] lg:grid-rows-[minmax(136px,0.75fr)_minmax(270px,1.5fr)_minmax(170px,0.82fr)] lg:gap-4 lg:overflow-hidden">
       <aside className={joinClass(panelClass, 'grid content-start gap-2 overflow-hidden p-3 lg:col-start-1 lg:row-start-1')}>
-        <div className="flex items-center justify-between min-w-0 gap-2 flex-nowrap">
-
-          <div className="flex items-center justify-between w-full min-w-0 gap-2 shrink-0">
-
-            <div className="grid min-w-0 flex-1 gap-1">
-              <span className="text-[clamp(0.68rem,0.82vw,0.78rem)] font-black text-[var(--danger)]">방 이름</span>
-              <strong className="min-w-0 truncate text-[clamp(1.15rem,2vw,2.05rem)] font-black leading-none text-black" title={roomTitle}>{roomTitle}</strong>
-            </div>
-
-            <button className="whitespace-nowrap rounded-md border-2 border-[var(--danger)] bg-white px-2 py-1 text-[clamp(0.68rem,0.82vw,0.8125rem)] font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white" onClick={leaveRoom} type="button">
-              나가기
-            </button>
-          </div>
-        </div>
-        <div className={joinClass('grid min-w-0 gap-2 mt-2', gameState.status === 'waiting' && isHost && 'grid-cols-2')}>
-          {gameState.status === 'waiting' && (
-            <button
-              className={joinClass(
-                'w-full whitespace-nowrap rounded-md border-2 px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:shadow-none',
-                canReady && !me?.ready && 'animate-[ready-bounce_1.35s_ease-in-out_infinite]',
-                canReady
-                  ? 'border-[#7bbf75] bg-[var(--panel)] text-[#3f7f3c] hover:bg-[#d9f2c6]'
-                  : 'border-[#cfe3c5] bg-[var(--panel)] text-[#8ca482]',
-              )}
-              disabled={!canReady}
-              onClick={me?.ready ? cancelReady : readyGame}
-              type="button"
-            >
-              {me?.ready ? '준비 취소' : '준비'}
-            </button>
-          )}
-          {gameState.status === 'waiting' && isHost && (
-            <button
-              className={joinClass(
-                'w-full whitespace-nowrap rounded-md border-2 px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:shadow-none',
-                canStart
-                  ? 'border-[var(--ink)] bg-[#e7f7d8] text-[var(--ink)] hover:bg-[#d9f2c6]'
-                  : 'border-[#dfe8d8] bg-[var(--panel)] text-[var(--muted)]',
-              )}
-              disabled={!canStart}
-              onClick={startGame}
-              type="button"
-            >
-              게임 시작
-            </button>
-          )}
-          {gameState.status === 'playing' && (
-            <button
-              className="w-full whitespace-nowrap rounded-md border-2 border-[var(--danger)] bg-white px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black text-[var(--danger)] shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 hover:bg-[var(--danger)] hover:text-white active:translate-y-0"
-              onClick={surrenderGame}
-              type="button"
-            >
-              기권
-            </button>
-          )}
-          {gameState.status === 'finished' && (
-            <button
-              className="w-full whitespace-nowrap rounded-md border-2 border-[#7bbf75] bg-[#e9f8df] px-3 py-2 text-[clamp(0.78rem,1vw,0.95rem)] font-black text-[#3f7f3c] shadow-[2px_3px_0_rgba(15,15,15,0.10)] transition hover:-translate-y-0.5 hover:bg-[#d9f2c6] active:translate-y-0"
-              onClick={readyGame}
-              type="button"
-            >
-              다시 준비
-            </button>
-          )}
-        </div>
-
-
-
+        <RoomInfoPanel
+          canReady={canReady}
+          canStart={canStart}
+          cancelReady={cancelReady}
+          gameState={gameState}
+          isHost={isHost}
+          leaveRoom={leaveRoom}
+          me={me}
+          readyGame={readyGame}
+          roomTitle={roomTitle}
+          startGame={startGame}
+          surrenderGame={surrenderGame}
+        />
       </aside>
 
       <section className={joinClass(panelClass, 'relative grid content-center gap-4 overflow-hidden lg:col-start-2 lg:row-start-1', opponentStrike && 'animate-[hp-hit_220ms_ease-out]')} aria-label="상대방 HP">
@@ -266,26 +210,7 @@ export function DuelArena({
             </p>
           </div>
         ) : (
-          <div className={joinClass('grid h-full min-h-0 auto-rows-fr grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-4', feedback === 'miss' && 'animate-[card-miss_260ms_ease-out]')} key={wrongPulse}>
-            {gameState.slots.map((slot) => (
-              <div className="grid min-h-[clamp(78px,12svh,128px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-[var(--line)] bg-white px-4 py-3 shadow-[0_2px_8px_rgba(15,15,15,0.09)]" key={slot.id}>
-                <strong
-                  className={joinClass(
-                    'min-w-0 overflow-hidden font-black leading-tight [overflow-wrap:anywhere]',
-                    slot.text.length > 36
-                      ? 'line-clamp-4 text-[clamp(0.86rem,1.25vw,1.16rem)]'
-                      : slot.text.length > 16
-                        ? 'line-clamp-3 text-[clamp(0.98rem,1.55vw,1.45rem)]'
-                        : 'line-clamp-2 text-[clamp(1.2rem,2vw,2rem)]',
-                  )}
-                  title={slot.text}
-                >
-                  {slot.text}
-                </strong>
-                <small className="text-[clamp(1.2rem,2vw,1.8rem)] font-black text-[var(--danger)]">{slot.damage}</small>
-              </div>
-            ))}
-          </div>
+          <PromptBoard feedback={feedback} slots={gameState.slots} wrongPulse={wrongPulse} />
         )}
       </section>
 

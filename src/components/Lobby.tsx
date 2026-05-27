@@ -22,6 +22,8 @@ const inputClass =
   'h-12 w-full min-w-0 rounded-md border-2 border-[var(--line)] bg-[var(--panel)] px-4 text-base font-bold outline-none transition focus:border-[var(--ink)] focus:bg-white'
 const buttonClass =
   'h-12 rounded-md border-2 border-[var(--ink)] bg-white px-4 text-base font-bold text-[var(--ink)] shadow-[3px_4px_0_rgba(15,15,15,0.14)] transition hover:-translate-y-0.5 hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:border-[var(--line)] disabled:text-[var(--muted)] disabled:shadow-none'
+const primaryButtonClass =
+  'h-12 rounded-md border-2 border-[var(--line)] bg-[var(--white)] px-4 text-ink font-bold transition hover:-translate-y-0.5 hover:bg-[var(--panel)] hover:border-[var(--ink)] disabled:cursor-not-allowed disabled:border-[var(--line)] disabled:bg-white disabled:text-[var(--muted)] disabled:shadow-none'
 
 export function Lobby({
   createRoom,
@@ -82,7 +84,7 @@ export function Lobby({
               </label>
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <button className={`${buttonClass} bg-[var(--ink)]  hover:bg-[#2b2b2b]`} disabled={!isConnected} onClick={() => createRoom({ maxHp: roomMaxHp, nickname, title: roomTitle })} type="button">
+              <button className={primaryButtonClass} disabled={!isConnected} onClick={() => createRoom({ maxHp: roomMaxHp, nickname, title: roomTitle })} type="button">
                 방 만들기
               </button>
               <button className={buttonClass} disabled={!roomCode || !isConnected} onClick={() => joinRoom(nickname, roomCode)} type="button">
